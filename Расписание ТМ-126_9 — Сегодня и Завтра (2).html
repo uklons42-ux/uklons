@@ -1,0 +1,987 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Расписание ТМ-126/9 — Сегодня и Завтра</title>
+  <style>
+    :root {
+      --page-bg: #0f1116;
+      --card-grad: linear-gradient(135deg, #2d323e 0%, #1f232c 55%, #171a21 100%);
+      --card-border: rgba(255, 255, 255, 0.14);
+      --card-shadow: 0 22px 48px rgba(0, 0, 0, 0.45);
+      --panel-bg: rgba(255, 255, 255, 0.07);
+      --panel-border: rgba(255, 255, 255, 0.09);
+      --item-active: rgba(255, 255, 255, 0.12);
+      --pill-bg: rgba(0, 0, 0, 0.30);
+      --accent: #60a5fa;
+      --text-main: #ffffff;
+      --text-soft: rgba(255, 255, 255, 0.80);
+      --text-muted: rgba(255, 255, 255, 0.56);
+    }
+
+    body[data-theme="amber"] {
+      --card-grad: linear-gradient(135deg, #ab792f 0%, #8f6222 52%, #7c521b 100%);
+      --card-border: rgba(255, 232, 190, 0.24);
+      --panel-bg: rgba(255, 255, 255, 0.13);
+      --panel-border: rgba(255, 255, 255, 0.12);
+      --item-active: rgba(255, 255, 255, 0.18);
+      --pill-bg: rgba(0, 0, 0, 0.24);
+      --accent: #fde68a;
+    }
+
+    body[data-theme="ocean"] {
+      --card-grad: linear-gradient(135deg, #1d5b86 0%, #17466b 55%, #10324f 100%);
+      --card-border: rgba(186, 230, 253, 0.22);
+      --panel-bg: rgba(255, 255, 255, 0.11);
+      --panel-border: rgba(255, 255, 255, 0.10);
+      --item-active: rgba(255, 255, 255, 0.16);
+      --pill-bg: rgba(0, 0, 0, 0.26);
+      --accent: #7dd3fc;
+    }
+
+    body[data-theme="emerald"] {
+      --card-grad: linear-gradient(135deg, #216e54 0%, #185742 55%, #114030 100%);
+      --card-border: rgba(167, 243, 208, 0.22);
+      --panel-bg: rgba(255, 255, 255, 0.11);
+      --panel-border: rgba(255, 255, 255, 0.10);
+      --item-active: rgba(255, 255, 255, 0.16);
+      --pill-bg: rgba(0, 0, 0, 0.26);
+      --accent: #6ee7b7;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      min-height: 100vh;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, Inter, sans-serif;
+      background: radial-gradient(circle at top, #1b202a 0%, var(--page-bg) 68%);
+      color: var(--text-main);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      padding: 16px 12px 110px;
+      gap: 14px;
+    }
+
+    body.widget-only {
+      background: transparent;
+      justify-content: flex-start;
+      padding: 8px 6px 120px;
+      gap: 0;
+    }
+
+    body.widget-only .controls-wrap,
+    body.widget-only .meta-footer {
+      display: none;
+    }
+
+    .widget-shell {
+      width: 100%;
+      max-width: 460px;
+    }
+
+    .widget-card {
+      position: relative;
+      width: 100%;
+      border-radius: 28px;
+      background: var(--card-grad);
+      border: 1px solid var(--card-border);
+      box-shadow: var(--card-shadow);
+      padding: 16px 15px 15px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      overflow: hidden;
+      transition: background 0.25s ease;
+    }
+
+    .widget-card::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(circle at 12% 8%, rgba(255, 255, 255, 0.14) 0%, transparent 50%);
+      pointer-events: none;
+    }
+
+    /* Верхняя шапка: время, число, группа */
+    .top-bar {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 0 4px;
+    }
+
+    .clock-group {
+      display: flex;
+      align-items: baseline;
+      gap: 9px;
+      min-width: 0;
+    }
+
+    .clock-time {
+      font-size: 26px;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      line-height: 1;
+      font-variant-numeric: tabular-nums;
+      color: #ffffff;
+    }
+
+    .clock-date {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-soft);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .group-pill {
+      flex-shrink: 0;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--pill-bg);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      color: rgba(255, 255, 255, 0.92);
+    }
+
+    /* Две колонки: Сегодня и Завтра */
+    .days-grid {
+      position: relative;
+      z-index: 1;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 10px;
+    }
+
+    .day-panel {
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: 20px;
+      padding: 10px 10px 9px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-width: 0;
+      min-height: 232px;
+    }
+
+    .day-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding-bottom: 5px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+    }
+
+    .day-title {
+      font-size: 10.5px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--accent);
+    }
+
+    .day-date-short {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .lessons-list {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      flex: 1;
+    }
+
+    .lessons-list.compact {
+      gap: 3px;
+    }
+
+    .lesson-row {
+      display: flex;
+      flex-direction: column;
+      gap: 1.5px;
+      padding: 4px 5px;
+      margin: -1px -3px;
+      border-radius: 10px;
+    }
+
+    .lessons-list.compact .lesson-row {
+      padding: 3px 5px;
+      gap: 1px;
+    }
+
+    .lessons-list.compact .lesson-name {
+      font-size: 11.5px;
+    }
+
+    .lessons-list.compact .lesson-meta {
+      font-size: 9.8px;
+    }
+
+    .lessons-list.ultra-compact {
+      gap: 2px;
+    }
+
+    .lessons-list.ultra-compact .lesson-row {
+      padding: 2px 4px;
+      gap: 0.5px;
+    }
+
+    .lessons-list.ultra-compact .lesson-emoji {
+      font-size: 11px;
+    }
+
+    .lessons-list.ultra-compact .lesson-name {
+      font-size: 11px;
+      line-height: 1.15;
+    }
+
+    .lessons-list.ultra-compact .lesson-meta {
+      font-size: 9.2px;
+    }
+
+    .lesson-row.is-next {
+      background: var(--item-active);
+    }
+
+    .lesson-head {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      min-width: 0;
+    }
+
+    .lesson-emoji {
+      font-size: 13px;
+      flex-shrink: 0;
+      line-height: 1;
+    }
+
+    .lesson-name {
+      font-size: 12.5px;
+      font-weight: 700;
+      line-height: 1.2;
+      color: #ffffff;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .lesson-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+      font-size: 10.5px;
+      font-weight: 500;
+      color: var(--text-soft);
+      font-variant-numeric: tabular-nums;
+      padding-left: 18px;
+    }
+
+    .lesson-time {
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .lesson-room {
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: var(--pill-bg);
+      font-size: 10px;
+      font-weight: 600;
+      color: rgba(255, 255, 255, 0.9);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .empty-day {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      gap: 4px;
+      padding: 14px 4px;
+      color: var(--text-soft);
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .empty-emoji {
+      font-size: 22px;
+    }
+
+    /* Нижняя панель настроек */
+    .controls-wrap {
+      width: 100%;
+      max-width: 460px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 18px;
+      padding: 10px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .themes {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .theme-dot {
+      width: 22px;
+      height: 22px;
+      border-radius: 999px;
+      border: 2px solid transparent;
+      cursor: pointer;
+      padding: 0;
+      transition: transform 0.15s ease, border-color 0.15s ease;
+    }
+
+    .theme-dot.active {
+      border-color: #ffffff;
+      transform: scale(1.1);
+    }
+
+    .theme-dot[data-t="graphite"] { background: linear-gradient(135deg, #3c4251, #171a21); }
+    .theme-dot[data-t="amber"] { background: linear-gradient(135deg, #ab792f, #7c521b); }
+    .theme-dot[data-t="ocean"] { background: linear-gradient(135deg, #1d5b86, #10324f); }
+    .theme-dot[data-t="emerald"] { background: linear-gradient(135deg, #216e54, #114030); }
+
+    .actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .action-btn {
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.07);
+      color: #ffffff;
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 6px 10px;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: background 0.15s ease;
+    }
+
+    .action-btn:hover {
+      background: rgba(255, 255, 255, 0.15);
+    }
+
+    .meta-footer {
+      width: 100%;
+      max-width: 460px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 11px;
+      color: rgba(255, 255, 255, 0.52);
+      padding: 0 4px;
+      flex-wrap: wrap;
+    }
+
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 999px;
+      background: #f59e0b;
+    }
+
+    .status-dot.live {
+      background: #22c55e;
+    }
+
+    .source-link {
+      color: rgba(255, 255, 255, 0.68);
+      text-decoration: none;
+    }
+
+    .source-link:hover {
+      text-decoration: underline;
+    }
+
+    .exit-widget-btn {
+      position: fixed;
+      bottom: 8px;
+      right: 8px;
+      padding: 5px 9px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      background: rgba(15, 17, 22, 0.78);
+      color: rgba(255, 255, 255, 0.85);
+      font-size: 11px;
+      cursor: pointer;
+      display: none;
+    }
+
+    body.widget-only .exit-widget-btn.show-exit {
+      display: inline-flex;
+    }
+
+    @media (max-width: 380px) {
+      .widget-card {
+        padding: 13px 11px 12px;
+        border-radius: 24px;
+      }
+      .clock-time {
+        font-size: 22px;
+      }
+      .days-grid {
+        gap: 7px;
+      }
+      .day-panel {
+        padding: 9px 8px;
+        border-radius: 16px;
+      }
+      .lesson-name {
+        font-size: 11.5px;
+      }
+      .lesson-meta {
+        font-size: 9.8px;
+        padding-left: 0;
+      }
+    }
+  </style>
+</head>
+<body data-theme="graphite">
+  <main class="widget-shell">
+    <section class="widget-card" id="widgetCard" aria-label="Расписание ТМ-126/9 на сегодня и завтра">
+      <header class="top-bar">
+        <div class="clock-group">
+          <div class="clock-time" id="clockTime">--:--</div>
+          <div class="clock-date" id="clockDate">Загрузка...</div>
+        </div>
+        <div class="group-pill">ТМ-126/9</div>
+      </header>
+
+      <div class="days-grid">
+        <div class="day-panel">
+          <div class="day-header">
+            <span class="day-title">Сегодня</span>
+            <span class="day-date-short" id="todayShort">--.--</span>
+          </div>
+          <div class="lessons-list" id="todayList"></div>
+        </div>
+
+        <div class="day-panel">
+          <div class="day-header">
+            <span class="day-title">Завтра</span>
+            <span class="day-date-short" id="tomorrowShort">--.--</span>
+          </div>
+          <div class="lessons-list" id="tomorrowList"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <section class="controls-wrap" aria-label="Настройки виджета">
+    <div class="themes" role="group" aria-label="Цветовая тема">
+      <button type="button" class="theme-dot active" data-t="graphite" title="Графит"></button>
+      <button type="button" class="theme-dot" data-t="amber" title="Янтарный"></button>
+      <button type="button" class="theme-dot" data-t="ocean" title="Синий"></button>
+      <button type="button" class="theme-dot" data-t="emerald" title="Изумрудный"></button>
+    </div>
+    <div class="actions">
+      <button type="button" class="action-btn" id="btnRefresh">↻ Обновить</button>
+      <button type="button" class="action-btn" id="btnWidgetMode">Чистый виджет</button>
+    </div>
+  </section>
+
+  <footer class="meta-footer">
+    <span class="status-badge">
+      <span class="status-dot" id="statusDot"></span>
+      <span id="statusText">Снимок НКПТ · ТМ-126/9</span>
+    </span>
+    <a class="source-link" href="https://xn--j1afhm.xn--p1ai/raspisanie-zanyatiy/raspisanie/www/cg77.htm" target="_blank" rel="noopener noreferrer">Открыть cg77.htm ↗</a>
+  </footer>
+
+  <button type="button" class="exit-widget-btn" id="btnExitWidget">Настройки</button>
+
+  <script>
+    (function () {
+      const SCHEDULE_URL = "https://xn--j1afhm.xn--p1ai/raspisanie-zanyatiy/raspisanie/www/cg77.htm";
+      const CACHE_KEY = "nkpt_tm126_dual_v1";
+      const THEME_KEY = "nkpt_tm126_dual_theme_v1";
+
+      // Официальное расписание звонков НКПТ (raspisanie-zvonkov.php)
+      const BELLS = {
+        1: { start: "8:30", end: "10:05", endMin: 10 * 60 + 5 },
+        2: { start: "10:15", end: "11:50", endMin: 11 * 60 + 50 },
+        3: { start: "12:30", end: "14:05", endMin: 14 * 60 + 5 },
+        4: { start: "14:15", end: "15:50", endMin: 15 * 60 + 50 },
+        5: { start: "5 пара", end: "", endMin: 18 * 60 },
+        6: { start: "6 пара", end: "", endMin: 20 * 60 }
+      };
+
+      // Подтверждённый снимок расписания группы ТМ-126/9 (30.11.2026 – 06.12.2026)
+      const FALLBACK_SCHEDULE = {
+        "30.11.2026": [
+          { pair: 1, subject: "Математика", rooms: ["205А"] },
+          { pair: 2, subject: "Математика", rooms: ["205А"] },
+          { pair: 3, subject: "Информатика", rooms: ["307Б", "303Б"] },
+          { pair: 4, subject: "Классный час", rooms: ["212А"] }
+        ],
+        "01.12.2026": [
+          { pair: 3, subject: "Иностранный язык", rooms: ["211А", "212А"] },
+          { pair: 4, subject: "Литература", rooms: ["206А"] }
+        ],
+        "02.12.2026": [
+          { pair: 1, subject: "Литература", rooms: ["206А"] },
+          { pair: 2, subject: "Обществознание", rooms: ["210Б"] },
+          { pair: 3, subject: "Математика", rooms: ["205А"] }
+        ],
+        "03.12.2026": [
+          { pair: 2, subject: "Физкультура", rooms: ["101А"] },
+          { pair: 3, subject: "Математика", rooms: ["205А"] },
+          { pair: 4, subject: "Математика", rooms: ["205А"] }
+        ],
+        "04.12.2026": [
+          { pair: 1, subject: "Математика", rooms: ["205А"] },
+          { pair: 2, subject: "ОБЗР", rooms: ["202Б"] },
+          { pair: 3, subject: "Информатика", rooms: ["307Б", "303Б"] },
+          { pair: 4, subject: "Математика", rooms: ["205А"] }
+        ],
+        "05.12.2026": [
+          { pair: 1, subject: "Математика", rooms: ["205А"] },
+          { pair: 2, subject: "Физкультура", rooms: ["101А"] },
+          { pair: 3, subject: "Физика", rooms: ["305А"] },
+          { pair: 4, subject: "Обществознание", rooms: ["210Б"] }
+        ],
+        "06.12.2026": []
+      };
+
+      const WEEKDAYS_SHORT = ["Вс", "Пн", "Вт", "Ср", "Чт", "Пт", "Сб"];
+      const MONTHS_GEN = ["янв", "фев", "мар", "апр", "мая", "июн", "июл", "авг", "сен", "окт", "ноя", "дек"];
+
+      const state = {
+        schedule: Object.assign({}, FALLBACK_SCHEDULE),
+        sourceMode: "snapshot",
+        updatedAt: "29.11.2026"
+      };
+
+      const el = {
+        clockTime: document.getElementById("clockTime"),
+        clockDate: document.getElementById("clockDate"),
+        todayShort: document.getElementById("todayShort"),
+        tomorrowShort: document.getElementById("tomorrowShort"),
+        todayList: document.getElementById("todayList"),
+        tomorrowList: document.getElementById("tomorrowList"),
+        btnRefresh: document.getElementById("btnRefresh"),
+        btnWidgetMode: document.getElementById("btnWidgetMode"),
+        btnExitWidget: document.getElementById("btnExitWidget"),
+        statusDot: document.getElementById("statusDot"),
+        statusText: document.getElementById("statusText")
+      };
+
+      function getDateByOffset(offset) {
+        const d = new Date();
+        d.setDate(d.getDate() + offset);
+        return d;
+      }
+
+      function formatKey(d) {
+        const dd = String(d.getDate()).padStart(2, "0");
+        const mm = String(d.getMonth() + 1).padStart(2, "0");
+        return dd + "." + mm + "." + d.getFullYear();
+      }
+
+      function formatShort(d) {
+        const dd = String(d.getDate()).padStart(2, "0");
+        const mm = String(d.getMonth() + 1).padStart(2, "0");
+        return WEEKDAYS_SHORT[d.getDay()] + ", " + dd + "." + mm;
+      }
+
+      function shortenSubject(raw) {
+        const s = raw.replace(/\s+/g, " ").trim();
+        const low = s.toLowerCase();
+        if (low.includes("основы безопасности и защита родины")) return "ОБЗР";
+        if (low.includes("классный час")) return "Классный час";
+        if (low.includes("физическая культура")) return "Физкультура";
+        if (low.includes("иностранный язык")) return "Ин. язык";
+        if (low.includes("обществознание")) return "Обществозн.";
+        return s;
+      }
+
+      function getSubjectEmoji(name) {
+        const low = name.toLowerCase();
+        if (low.includes("истор")) return "🏛️";
+        if (low.includes("матем") || low.includes("алгебр")) return "➗";
+        if (low.includes("информ")) return "💻";
+        if (low.includes("иностран") || low.includes("ин. яз") || low.includes("англ")) return "🇬🇧";
+        if (low.includes("литерат")) return "📖";
+        if (low.includes("русск")) return "✍️";
+        if (low.includes("обществ")) return "⚖️";
+        if (low.includes("физик")) return "⚛️";
+        if (low.includes("хим")) return "🧪";
+        if (low.includes("физкульт") || low.includes("физическая")) return "🏃";
+        if (low.includes("обзр") || low.includes("безопасн")) return "🛡️";
+        if (low.includes("классный")) return "💬";
+        if (low.includes("биолог")) return "🧬";
+        if (low.includes("географ")) return "🌍";
+        return "📚";
+      }
+
+      function formatRooms(rooms) {
+        const uniq = Array.from(new Set((rooms || []).filter(Boolean)));
+        if (!uniq.length) return "—";
+        return uniq.join(", ");
+      }
+
+      function extractRoom(text) {
+        const m = text.match(/(\d{2,4}(?:[А-ЯA-Z](?![а-яё]))?(?:[-/]\d+)?)/);
+        return m ? m[1].trim() : "";
+      }
+
+      function parseCellEntry(rawText) {
+        const cleaned = rawText.replace(/\u00a0/g, " ").replace(/\s+/g, " ").trim();
+        if (!cleaned) return null;
+
+        let subject = cleaned;
+        let room = "";
+
+        const typeMatch = cleaned.match(/^(.+?)\s*\((Лек|Пр|Лаб|Конс|Экз|Зач|Сем|Диф\.?\s*зач)\)\s*(.*)$/i);
+        if (typeMatch) {
+          subject = typeMatch[1].trim();
+          const rest = typeMatch[3].trim();
+          room = extractRoom(rest);
+        } else {
+          const dotParts = cleaned.split(/\s*[·•]\s*/);
+          if (dotParts.length >= 2) subject = dotParts[0].trim();
+          room = extractRoom(cleaned);
+        }
+
+        return { subject: shortenSubject(subject), room: room };
+      }
+
+      function parseExpressScheduleHtml(htmlText) {
+        const parser = new DOMParser();
+        const doc = parser.parseFromString(htmlText, "text/html");
+        const tables = Array.from(doc.querySelectorAll("table"));
+        const result = {};
+        let foundAnyDate = false;
+
+        for (const table of tables) {
+          const rows = Array.from(table.querySelectorAll("tr"));
+          let currentDateKey = null;
+          let dateRowspanLeft = 0;
+
+          for (const tr of rows) {
+            const cells = Array.from(tr.querySelectorAll("td, th"));
+            if (!cells.length) continue;
+
+            let idx = 0;
+            const firstText = cells[0].textContent.replace(/\s+/g, " ").trim();
+            const dateMatch = firstText.match(/(\d{2}\.\d{2}\.\d{4})/);
+
+            if (dateMatch) {
+              currentDateKey = dateMatch[1];
+              foundAnyDate = true;
+              if (!result[currentDateKey]) result[currentDateKey] = [];
+              const rs = parseInt(cells[0].getAttribute("rowspan") || "1", 10);
+              dateRowspanLeft = Math.max(1, rs) - 1;
+              idx = 1;
+            } else if (dateRowspanLeft > 0) {
+              dateRowspanLeft -= 1;
+              idx = 0;
+            } else {
+              continue;
+            }
+
+            if (!currentDateKey || idx >= cells.length) continue;
+
+            const pairNum = parseInt(cells[idx].textContent.replace(/\s+/g, " ").trim(), 10);
+            if (!pairNum || pairNum < 1 || pairNum > 8) continue;
+
+            const entries = [];
+            for (const c of cells.slice(idx + 1)) {
+              const parsed = parseCellEntry(c.textContent);
+              if (parsed && parsed.subject) entries.push(parsed);
+            }
+            if (!entries.length) continue;
+
+            result[currentDateKey].push({
+              pair: pairNum,
+              subject: Array.from(new Set(entries.map((e) => e.subject))).join(" / "),
+              rooms: Array.from(new Set(entries.map((e) => e.room).filter(Boolean)))
+            });
+          }
+        }
+
+        const bodyText = doc.body ? doc.body.textContent : "";
+        const updMatch = bodyText.match(/Обновлено:\s*([0-9.\s:в]+)/i);
+
+        if (!foundAnyDate) return null;
+        return {
+          schedule: result,
+          updatedAt: updMatch ? updMatch[1].trim().replace(/\.$/, "") : ""
+        };
+      }
+
+      function decodeBuffer(buffer) {
+        const bytes = new Uint8Array(buffer);
+        const utf8Text = new TextDecoder("utf-8", { fatal: false }).decode(bytes);
+        const lowerHead = utf8Text.slice(0, 1000).toLowerCase();
+        const looksWin1251 =
+          lowerHead.includes("windows-1251") ||
+          lowerHead.includes("cp1251") ||
+          (!/[А-Яа-яЁё]{3,}/.test(utf8Text) && bytes.length > 200);
+
+        if (looksWin1251) {
+          try {
+            return new TextDecoder("windows-1251").decode(bytes);
+          } catch (e) {
+            return utf8Text;
+          }
+        }
+        return utf8Text;
+      }
+
+      async function fetchEndpoint(url) {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 4000);
+        try {
+          const res = await fetch(url, { cache: "no-store", signal: controller.signal });
+          if (!res.ok) throw new Error("HTTP " + res.status);
+          const buf = await res.arrayBuffer();
+          const html = decodeBuffer(buf);
+          const parsed = parseExpressScheduleHtml(html);
+          if (!parsed || Object.keys(parsed.schedule).length === 0) {
+            throw new Error("Empty schedule");
+          }
+          return parsed;
+        } finally {
+          clearTimeout(timer);
+        }
+      }
+
+      async function fetchLiveSchedule() {
+        el.btnRefresh.disabled = true;
+        el.btnRefresh.textContent = "↻ ...";
+
+        const endpoints = [
+          SCHEDULE_URL,
+          "https://api.allorigins.win/raw?url=" + encodeURIComponent(SCHEDULE_URL),
+          "https://corsproxy.io/?" + encodeURIComponent(SCHEDULE_URL),
+          "https://api.codetabs.com/v1/proxy?quest=" + encodeURIComponent(SCHEDULE_URL)
+        ];
+
+        try {
+          const parsed = await Promise.any(endpoints.map(fetchEndpoint));
+          state.schedule = parsed.schedule;
+          state.sourceMode = "live";
+          state.updatedAt = parsed.updatedAt || new Date().toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
+          try {
+            localStorage.setItem(CACHE_KEY, JSON.stringify({
+              schedule: state.schedule,
+              updatedAt: state.updatedAt,
+              savedAt: Date.now()
+            }));
+          } catch (e) {}
+        } catch (e) {}
+
+        el.btnRefresh.disabled = false;
+        el.btnRefresh.textContent = "↻ Обновить";
+        render();
+      }
+
+      function loadCachedSchedule() {
+        try {
+          const raw = localStorage.getItem(CACHE_KEY);
+          if (!raw) return;
+          const parsed = JSON.parse(raw);
+          if (parsed && parsed.schedule && Object.keys(parsed.schedule).length > 0) {
+            state.schedule = parsed.schedule;
+            state.sourceMode = "cache";
+            state.updatedAt = parsed.updatedAt || "";
+          }
+        } catch (e) {}
+      }
+
+      function renderClock() {
+        const now = new Date();
+        const hh = String(now.getHours()).padStart(2, "0");
+        const mm = String(now.getMinutes()).padStart(2, "0");
+        el.clockTime.textContent = hh + ":" + mm;
+        el.clockDate.textContent =
+          WEEKDAYS_SHORT[now.getDay()] + ", " + now.getDate() + " " + MONTHS_GEN[now.getMonth()];
+      }
+
+      function renderDayList(container, dateObj, isToday) {
+        const key = formatKey(dateObj);
+        const lessons = state.schedule[key];
+        const hasKey = Object.prototype.hasOwnProperty.call(state.schedule, key);
+        container.innerHTML = "";
+        const count = Array.isArray(lessons) ? lessons.length : 0;
+        container.classList.toggle("compact", count === 4);
+        container.classList.toggle("ultra-compact", count >= 5);
+
+        if (!lessons || lessons.length === 0) {
+          const empty = document.createElement("div");
+          empty.className = "empty-day";
+          const emo = document.createElement("div");
+          emo.className = "empty-emoji";
+          emo.textContent = hasKey ? "🎉" : "🗓️";
+          const txt = document.createElement("div");
+          txt.textContent = hasKey ? "Выходной" : "Нет данных";
+          empty.appendChild(emo);
+          empty.appendChild(txt);
+          container.appendChild(empty);
+          return;
+        }
+
+        const now = new Date();
+        const nowMin = now.getHours() * 60 + now.getMinutes();
+        let highlighted = false;
+
+        lessons.forEach((item) => {
+          const bell = BELLS[item.pair] || { start: item.pair + " п.", end: "", endMin: 1440 };
+          const row = document.createElement("div");
+          row.className = "lesson-row";
+
+          if (isToday && !highlighted && nowMin <= bell.endMin) {
+            row.classList.add("is-next");
+            highlighted = true;
+          }
+
+          const head = document.createElement("div");
+          head.className = "lesson-head";
+
+          const emo = document.createElement("span");
+          emo.className = "lesson-emoji";
+          emo.textContent = getSubjectEmoji(item.subject);
+
+          const name = document.createElement("span");
+          name.className = "lesson-name";
+          name.textContent = shortenSubject(item.subject);
+
+          head.appendChild(emo);
+          head.appendChild(name);
+
+          const meta = document.createElement("div");
+          meta.className = "lesson-meta";
+
+          const time = document.createElement("span");
+          time.className = "lesson-time";
+          time.textContent = bell.end ? bell.start + "–" + bell.end : bell.start;
+
+          const room = document.createElement("span");
+          room.className = "lesson-room";
+          room.textContent = formatRooms(item.rooms);
+
+          meta.appendChild(time);
+          meta.appendChild(room);
+
+          row.appendChild(head);
+          row.appendChild(meta);
+          container.appendChild(row);
+        });
+      }
+
+      function render() {
+        renderClock();
+        const today = getDateByOffset(0);
+        const tomorrow = getDateByOffset(1);
+
+        el.todayShort.textContent = formatShort(today);
+        el.tomorrowShort.textContent = formatShort(tomorrow);
+
+        renderDayList(el.todayList, today, true);
+        renderDayList(el.tomorrowList, tomorrow, false);
+
+        if (state.sourceMode === "live") {
+          el.statusDot.classList.add("live");
+          el.statusText.textContent = "Актуально с сайта" + (state.updatedAt ? " · " + state.updatedAt : "");
+        } else if (state.sourceMode === "cache") {
+          el.statusDot.classList.remove("live");
+          el.statusText.textContent = "Кэш расписания" + (state.updatedAt ? " · " + state.updatedAt : "");
+        } else {
+          el.statusDot.classList.remove("live");
+          el.statusText.textContent = "Снимок НКПТ · ТМ-126/9";
+        }
+      }
+
+      function applyTheme(theme) {
+        document.body.setAttribute("data-theme", theme);
+        document.querySelectorAll(".theme-dot").forEach((btn) => {
+          btn.classList.toggle("active", btn.getAttribute("data-t") === theme);
+        });
+        try {
+          localStorage.setItem(THEME_KEY, theme);
+        } catch (e) {}
+      }
+
+      el.btnRefresh.addEventListener("click", fetchLiveSchedule);
+
+      el.btnWidgetMode.addEventListener("click", () => {
+        document.body.classList.add("widget-only");
+        el.btnExitWidget.classList.add("show-exit");
+      });
+
+      el.btnExitWidget.addEventListener("click", () => {
+        document.body.classList.remove("widget-only");
+        el.btnExitWidget.classList.remove("show-exit");
+      });
+
+      document.querySelectorAll(".theme-dot").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          applyTheme(btn.getAttribute("data-t"));
+        });
+      });
+
+      const params = new URLSearchParams(window.location.search);
+      if (params.get("widget") === "1") {
+        document.body.classList.add("widget-only");
+      }
+
+      try {
+        const savedTheme = params.get("theme") || localStorage.getItem(THEME_KEY);
+        if (savedTheme && ["graphite", "amber", "ocean", "emerald"].includes(savedTheme)) {
+          applyTheme(savedTheme);
+        }
+      } catch (e) {}
+
+      loadCachedSchedule();
+      render();
+      setInterval(renderClock, 15000);
+      window.addEventListener("load", () => {
+        setTimeout(fetchLiveSchedule, 300);
+      });
+    })();
+  </script>
+</body>
+</html>
