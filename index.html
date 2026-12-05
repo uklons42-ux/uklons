@@ -638,15 +638,29 @@
       const CACHE_KEY = "nkpt_tm126_dual_v1";
       const THEME_KEY = "nkpt_tm126_dual_theme_v1";
 
-      // Официальное расписание звонков НКПТ (raspisanie-zvonkov.php)
-      const BELLS = {
+     // Расписание звонков: Пн–Пт и Суббота (1–6 пары)
+      const BELLS_WEEKDAY = {
         1: { start: "8:30", end: "10:05", endMin: 10 * 60 + 5 },
         2: { start: "10:15", end: "11:50", endMin: 11 * 60 + 50 },
         3: { start: "12:30", end: "14:05", endMin: 14 * 60 + 5 },
         4: { start: "14:15", end: "15:50", endMin: 15 * 60 + 50 },
-        5: { start: "5 пара", end: "", endMin: 18 * 60 },
-        6: { start: "6 пара", end: "", endMin: 20 * 60 }
+        5: { start: "16:00", end: "17:35", endMin: 17 * 60 + 35 },
+        6: { start: "17:45", end: "19:20", endMin: 19 * 60 + 20 }
       };
+
+      const BELLS_SATURDAY = {
+        1: { start: "8:30", end: "10:05", endMin: 10 * 60 + 5 },
+        2: { start: "10:15", end: "11:50", endMin: 11 * 60 + 50 },
+        3: { start: "12:05", end: "13:40", endMin: 13 * 60 + 40 },
+        4: { start: "13:50", end: "15:25", endMin: 15 * 60 + 25 },
+        5: { start: "15:35", end: "17:10", endMin: 17 * 60 + 10 },
+        6: { start: "17:10", end: "18:55", endMin: 18 * 60 + 55 }
+      };
+
+      function getBell(dateObj, pairNum) {
+        const table = dateObj.getDay() === 6 ? BELLS_SATURDAY : BELLS_WEEKDAY;
+        return table[pairNum] || { start: pairNum + " п.", end: "", endMin: 1440 };
+      }
 
       // Подтверждённый снимок расписания группы ТМ-126/9 (30.11.2026 – 06.12.2026)
       const FALLBACK_SCHEDULE = {
@@ -978,7 +992,7 @@
 
       for (let pNum = 1; pNum <= maxPair; pNum++) {
         const item = byPair[pNum];
-        const bell = BELLS[pNum] || { start: pNum + " п.", end: "", endMin: 1440 };
+        const bell = getBell(dateObj, pNum);
         const row = document.createElement("div");
 
         if (!item) {
