@@ -305,6 +305,21 @@
       background: var(--item-active);
     }
 
+    .lesson-row.is-empty {
+      border: 1px dashed rgba(255, 255, 255, 0.11);
+      background: rgba(255, 255, 255, 0.02);
+    }
+
+    .lesson-row.is-empty .lesson-name {
+      color: rgba(255, 255, 255, 0.28);
+      font-weight: 600;
+    }
+
+    .lesson-row.is-empty .lesson-meta {
+      color: rgba(255, 255, 255, 0.20);
+      padding-left: 0;
+    }
+
     .lesson-head {
       display: flex;
       align-items: center;
@@ -893,77 +908,108 @@
       }
 
       function renderDayList(container, dateObj, isToday) {
-        const key = formatKey(dateObj);
-        const lessons = state.schedule[key];
-        const hasKey = Object.prototype.hasOwnProperty.call(state.schedule, key);
-        container.innerHTML = "";
-        const count = Array.isArray(lessons) ? lessons.length : 0;
-        container.classList.toggle("compact", count === 4);
-        container.classList.toggle("ultra-compact", count >= 5);
+      const key = formatKey(dateObj);
+      const lessons = state.schedule[key];
+      const hasKey = Object.prototype.hasOwnProperty.call(state.schedule, key);
+      container.innerHTML = "";
 
-        if (!lessons || lessons.length === 0) {
-          const empty = document.createElement("div");
-          empty.className = "empty-day";
-          const emo = document.createElement("div");
-          emo.className = "empty-emoji";
-          emo.textContent = hasKey ? "🎉" : "🗓️";
-          const txt = document.createElement("div");
-          txt.textContent = hasKey ? "Выходной" : "Нет данных";
-          empty.appendChild(emo);
-          empty.appendChild(txt);
-          container.appendChild(empty);
-          return;
-        }
+      if (!lessons || lessons.length === 0) {
+        container.classList.remove("compact", "ultra-compact");
+        const empty = document.createElement("div");
+        empty.className = "empty-day";
+        const emo = document.createElement("div");
+        emo.className = "empty-emoji";
+        emo.textContent = hasKey ? "🎉" : "🗓️";
+        const txt = document.createElement("div");
+        txt.textContent = hasKey ? "Выходной" : "Нет данных";
+        empty.appendChild(emo);
+        empty.appendChild(txt);
+        container.appendChild(empty);
+        return;
+      }
 
-        const now = new Date();
-        const nowMin = now.getHours() * 60 + now.getMinutes();
-        let highlighted = false;
+      const byPair = {};
+      let maxPair = 1;
+      lessons.forEach((item) => {
+        byPair[item.pair] = item;
+        if (item.pair > maxPair) maxPair = item.pair;
+      });
 
-        lessons.forEach((item) => {
-          const bell = BELLS[item.pair] || { start: item.pair + " п.", end: "", endMin: 1440 };
-          const row = document.createElement("div");
-          row.className = "lesson-row";
+      container.classList.toggle("compact", maxPair === 4);
+      container.classList.toggle("ultra-compact", maxPair >= 5);
 
-          if (isToday && !highlighted && nowMin <= bell.endMin) {
-            row.classList.add("is-next");
-            highlighted = true;
-          }
+      const now = new Date();
+      const nowMin = now.getHours() * 60 + now.getMinutes();
+      let highlighted = false;
 
+      for (let pNum = 1; pNum <= maxPair; pNum++) {
+        const item = byPair[pNum];
+        const bell = BELLS[pNum] || { start: pNum + " п.", end: "", endMin: 1440 };
+        const row = document.createElement("div");
+
+        if (!item) {
+          row.className = "lesson-row is-empty";
           const head = document.createElement("div");
           head.className = "lesson-head";
-
-          const emo = document.createElement("span");
-          emo.className = "lesson-emoji";
-          emo.textContent = getSubjectEmoji(item.subject);
-
           const name = document.createElement("span");
           name.className = "lesson-name";
-          name.textContent = shortenSubject(item.subject);
-
-          head.appendChild(emo);
+          name.textContent = pNum + "-я пара · нет";
           head.appendChild(name);
 
           const meta = document.createElement("div");
           meta.className = "lesson-meta";
-
           const time = document.createElement("span");
           time.className = "lesson-time";
           time.textContent = bell.end ? bell.start + "–" + bell.end : bell.start;
-
-          const room = document.createElement("span");
-          room.className = "lesson-room";
-          room.textContent = formatRooms(item.rooms);
-
           meta.appendChild(time);
-          meta.appendChild(room);
 
           row.appendChild(head);
           row.appendChild(meta);
           container.appendChild(row);
-        });
-      }
+          continue;
+        }
 
-      function render() {
+        row.className = "lesson-row";
+        if (isToday && !highlighted && nowMin <= bell.endMin) {
+          row.classList.add("is-next");
+          highlighted = true;
+        }
+
+        const head = document.createElement("div");
+        head.className = "lesson-head";
+
+        const emo = document.createElement("span");
+        emo.className = "lesson-emoji";
+        emo.textContent = getSubjectEmoji(item.subject);
+
+        const name = document.createElement("span");
+        name.className = "lesson-name";
+        name.textContent = shortenSubject(item.subject);
+
+        head.appendChild(emo);
+        head.appendChild(name);
+
+        const meta = document.createElement("div");
+        meta.className = "lesson-meta";
+
+        const time = document.createElement("span");
+        time.className = "lesson-time";
+        time.textContent = bell.end ? bell.start + "–" + bell.end : bell.start;
+
+        const room = document.createElement("span");
+        room.className = "lesson-room";
+        room.textContent = formatRooms(item.rooms);
+
+        meta.appendChild(time);
+        meta.appendChild(room);
+
+        row.appendChild(head);
+        row.appendChild(meta);
+        container.appendChild(row);
+      }
+    }
+
+    function render() {
         renderClock();
         const today = getDateByOffset(0);
         const tomorrow = getDateByOffset(1);
