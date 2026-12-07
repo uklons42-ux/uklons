@@ -1,0 +1,177 @@
+name: Update TM-126/9 Schedule
+
+on:
+  schedule:
+    - cron: '*/30 * * * *'
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/update-schedule.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch and parse schedule
+        run: |
+          python3 - << 'PY'
+          import datetime, json, re, ssl, urllib.request
+          from html.parser import HTMLParser
+
+          BASE = "https://xn--j1afhm.xn--p1ai/raspisanie-zanyatiy/raspisanie/www/"
+          CTX = ssl._create_unverified_context()
+
+          def fetch_html(url):
+              req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+              with urllib.request.urlopen(req, context=CTX, timeout=20) as r:
+                  raw = r.read()
+              utf = raw.decode("utf-8", errors="replace")
+              head = utf[:1000].lower()
+              if "windows-1251" in head or "cp1251" in head or not re.search(r"[А-Яа-яЁё]{3,}", utf):
+                  try:
+                      return raw.decode("windows-1251", errors="replace")
+                  except Exception:
+                      return utf
+              return utf
+
+          class TableParser(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.tables = []
+                  self._table = None
+                  self._row = None
+                  self._cell = None
+              def handle_starttag(self, tag, attrs):
+                  t = tag.lower()
+                  a = dict(attrs)
+                  if t == "table":
+                      self._table = []
+                  elif t == "tr" and self._table is not None:
+                      self._row = []
+                  elif t in ("td", "th") and self._row is not None:
+                      rs = a.get("rowspan") or "1"
+                      self._cell = {"text": [], "rowspan": int(rs) if rs.isdigit() else 1}
+                  elif t == "br" and self._cell is not None:
+                      self._cell["text"].append(" ")
+              def handle_data(self, data):
+                  if self._cell is not None:
+                      self._cell["text"].append(data)
+              def handle_endtag(self, tag):
+                  t = tag.lower()
+                  if t in ("td", "th") and self._cell is not None:
+                      txt = re.sub(r"\s+", " ", "".join(self._cell["text"]).replace("\u00a0", " ")).strip()
+                      self._row.append({"text": txt, "rowspan": self._cell["rowspan"]})
+                      self._cell = None
+                  elif t == "tr" and self._row is not None:
+                      if self._row:
+                          self._table.append(self._row)
+                      self._row = None
+                  elif t == "table" and self._table is not None:
+                      self.tables.append(self._table)
+                      self._table = None
+
+          def shorten(raw):
+              s = re.sub(r"\s+", " ", raw).strip()
+              low = s.lower()
+              if "основы безопасности и защита родины" in low: return "ОБЗР"
+              if "классный час" in low: return "Классный час"
+              if "физическая культура" in low: return "Физкультура"
+              if "иностранный язык" in low: return "Ин. язык"
+              if "обществознание" in low: return "Обществозн."
+              return s
+
+          def extract_room(text):
+              m = re.search(r"(\d{2,4}(?:[А-ЯA-Z](?![а-яё]))?(?:[-/]\d+)?)", text)
+              return m.group(1).strip() if m else ""
+
+          def parse_cell(raw):
+              cleaned = re.sub(r"\s+", " ", raw.replace("\u00a0", " ")).strip()
+              if not cleaned:
+                  return None
+              subj, room = cleaned, ""
+              m = re.match(r"^(.+?)\s*\((Лек|Пр|Лаб|Конс|Экз|Зач|Сем|Диф\.?\s*зач)\)\s*(.*)$", cleaned, re.I)
+              if m:
+                  subj = m.group(1).strip()
+                  room = extract_room(m.group(3).strip())
+              else:
+                  parts = re.split(r"\s*[·•]\s*", cleaned)
+                  if len(parts) >= 2:
+                      subj = parts[0].strip()
+                  room = extract_room(cleaned)
+              return {"subject": shorten(subj), "room": room}
+
+          group_file = "cg77.htm"
+          try:
+              idx_html = fetch_html(BASE + "cg.htm")
+              m = re.search(r'href=["\']?(cg\d+\.htm)["\']?[^>]*>[^<]*ТМ[\s\-]*126/9', idx_html, re.I)
+              if m:
+                  group_file = m.group(1)
+          except Exception:
+              pass
+
+          html = fetch_html(BASE + group_file)
+          tp = TableParser()
+          tp.feed(html)
+          result = {}
+          for rows in tp.tables:
+              cur_date = None
+              rs_left = 0
+              for cells in rows:
+                  idx = 0
+                  dm = re.search(r"(\d{2}\.\d{2}\.\d{4})", cells[0]["text"])
+                  if dm:
+                      cur_date = dm.group(1)
+                      result.setdefault(cur_date, [])
+                      rs_left = max(1, cells[0]["rowspan"]) - 1
+                      idx = 1
+                  elif rs_left > 0:
+                      rs_left -= 1
+                      idx = 0
+                  else:
+                      continue
+                  if not cur_date or idx >= len(cells):
+                      continue
+                  pm = re.match(r"^(\d)", cells[idx]["text"])
+                  if not pm:
+                      continue
+                  pnum = int(pm.group(1))
+                  if pnum < 1 or pnum > 8:
+                      continue
+                  entries = [e for c in cells[idx+1:] if (e := parse_cell(c["text"])) and e["subject"]]
+                  if not entries:
+                      continue
+                  subjs = list(dict.fromkeys(e["subject"] for e in entries))
+                  rooms = list(dict.fromkeys(e["room"] for e in entries if e["room"]))
+                  result[cur_date].append({"pair": pnum, "subject": " / ".join(subjs), "rooms": rooms})
+
+          upd_m = re.search(r"Обновлено:\s*([0-9.\s:в]+)", html, re.I)
+          updated_at = upd_m.group(1).strip().rstrip(".") if upd_m else ""
+          now_str = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=3))).strftime("%d.%m.%Y %H:%M")
+
+          if result:
+              out = {
+                  "updatedAt": updated_at,
+                  "fetchedAt": now_str,
+                  "source": BASE + group_file,
+                  "schedule": result
+              }
+              with open("schedule.json", "w", encoding="utf-8") as f:
+                  json.dump(out, f, ensure_ascii=False, indent=2)
+              print("Saved dates:", list(result.keys()))
+          else:
+              raise SystemExit("No dates parsed from " + BASE + group_file)
+          PY
+      - name: Commit schedule.json
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add schedule.json
+          if ! git diff --cached --quiet; then
+            git commit -m "Auto-update schedule.json"
+            git push
+          fi
+      
